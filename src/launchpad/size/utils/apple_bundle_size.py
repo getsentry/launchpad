@@ -369,7 +369,12 @@ _ZIP_END_RECORD_BYTES = 22
 
 
 def _zip_metadata_size_for_bundle(bundle_url: Path) -> int:
-    names = []
+    """Bytes a `zip -r` of this bundle would spend on structure rather than content.
+
+    Derived from the entry names alone: we used to build the archive just to measure
+    this, but every entry costs a fixed, known number of bytes plus its name twice.
+    """
+    names: List[str] = []
     for dirpath, dirnames, filenames in os.walk(bundle_url, followlinks=True):
         real = Path(dirpath).resolve()
         dirnames[:] = [d for d in dirnames if not real.is_relative_to(Path(dirpath, d).resolve())]
