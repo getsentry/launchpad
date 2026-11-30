@@ -1,8 +1,5 @@
 import os
 import plistlib
-import subprocess
-import tempfile
-import uuid
 
 from pathlib import Path
 from typing import List, NamedTuple
@@ -365,77 +362,18 @@ def _calculate_install_size(path: Path) -> int:
     return total_size
 
 
+# Per-entry bytes Info-ZIP's `zip -r` writes besides the name: local header (30), central header (46)
+# and its UT/ux extra fields (52). The name appears in both headers; the end record adds 22.
+_ZIP_ENTRY_OVERHEAD_BYTES = 30 + 46 + 52
+_ZIP_END_RECORD_BYTES = 22
+
+
 def _zip_metadata_size_for_bundle(bundle_url: Path) -> int:
-    temp_dir = Path(tempfile.gettempdir())
-    zip_file_path = temp_dir / f"{uuid.uuid4()}.zip"
-    zip_info_file_path = temp_dir / f"{uuid.uuid4()}.txt"
-    bundle_dir = bundle_url.parent
-    bundle_name = bundle_url.name
-
-    try:
-        logger.debug(f"Creating ZIP file: zip -r {zip_file_path} {bundle_name}")
-        result = subprocess.run(
-            ["zip", "-q", "-r", str(zip_file_path), str(bundle_name)],
-            shell=False,
-            capture_output=True,
-            text=True,
-            cwd=str(bundle_dir),
-        )
-        if result.returncode != 0:
-            logger.error(f"ZIP command failed: {result.stderr}")
-            return 0
-
-        logger.debug(f"Getting ZIP info: unzip -v {zip_file_path}")
-        with open(zip_info_file_path, "w") as zip_info_file:
-            result = subprocess.run(
-                ["unzip", "-v", str(zip_file_path)],
-                shell=False,
-                stdout=zip_info_file,
-                stderr=subprocess.PIPE,
-                text=True,
-            )
-        if result.returncode != 0:
-            logger.error(f"Unzip command failed: {result.stderr}")
-            return 0
-
-        with open(zip_info_file_path, "r", encoding="utf-8", errors="replace") as f:
-            zip_info = f.read()
-
-        # Parse the last line which contains total sizes
-        lines = zip_info.strip().split("\n")
-        last_line = lines[-1]
-        # Format is typically: "--------          -------  ---                     -------"
-        # followed by: "12345678         12345678  0%                 123 files"
-        # The columns are: uncompressed_size compressed_size ratio file_count
-        parts = last_line.split()
-        if len(parts) >= 2:
-            # total_uncompressed = int(parts[0])
-            total_compressed = int(parts[1])
-        else:
-            logger.error("Could not parse ZIP info, using fallback")
-            return 0
-
-        # Get actual ZIP file size
-        total_zip_size = os.path.getsize(zip_file_path)
-
-        # Metadata size is the difference between ZIP file size and compressed content size
-        # ZIP file = compressed content + metadata (headers, directory structure, etc.)
-        metadata_size = total_zip_size - total_compressed
-
-        if metadata_size < 0:
-            logger.warning(
-                f"Negative metadata size calculated: {metadata_size}. ZIP size: {total_zip_size}, Compressed content: {total_compressed}"
-            )
-            return 0
-
-        return metadata_size
-
-    except Exception:
-        logger.exception("Error calculating ZIP metadata size")
-        return 0
-
-    finally:
-        if zip_file_path.exists():
-            zip_file_path.unlink()
-        if zip_info_file_path.exists():
-            zip_info_file_path.unlink()
+    names = []
+    for dirpath, dirnames, filenames in os.walk(bundle_url, followlinks=True):
+        real = Path(dirpath).resolve()
+        dirnames[:] = [d for d in dirnames if not real.is_relative_to(Path(dirpath, d).resolve())]
+        rel = Path(dirpath).relative_to(bundle_url.parent).as_posix()
+        names.append(f"{rel}/")
+        names.extend(f"{rel}/{f}" for f in filenames if os.path.exists(os.path.join(dirpath, f)))
+    return _ZIP_END_RECORD_BYTES + sum(_ZIP_ENTRY_OVERHEAD_BYTES + 2 * len(os.fsencode(n)) for n in names)
