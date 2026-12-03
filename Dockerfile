@@ -59,9 +59,6 @@ RUN apt-get update && \
     git \
     build-essential \
     openjdk-21-jre-headless \
-    unzip \
-    zip \
-    file \
     libbsd0 \
     liblzma5 \
     zlib1g \
@@ -97,7 +94,9 @@ COPY sentry-options/schemas /etc/sentry-options/schemas
 # Copy libdispatch from the build stage
 COPY --from=libdispatch-build /usr/lib/x86_64-linux-gnu/libdispatch.so* /usr/lib/x86_64-linux-gnu/
 
-# Copy and verify the strip and ld binaries, then make them executable
+# Copy and verify the strip and ld binaries, then make them executable.
+# strip execs ld from this directory for its internal link edit (-S -T -x), so ld is
+# required at runtime even though no Python code names it.
 COPY scripts/strip/dist/strip scripts/strip/dist/ld /app/scripts/strip/dist/
 RUN echo "4cd01dd28294a3ebeff031d6ba947aee1c2dd9c402f504f9866eec302466b11d  /app/scripts/strip/dist/strip" | sha256sum -c - && \
     echo "05b2cbe0786aab0e2ffba665a6fe2303d2a9e2e77ac8b18cfc015dffe2c2d3f7  /app/scripts/strip/dist/ld" | sha256sum -c - && \
