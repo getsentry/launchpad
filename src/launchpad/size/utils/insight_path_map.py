@@ -6,12 +6,13 @@ from collections import defaultdict
 
 from launchpad.size.models.android import AndroidInsightResults
 from launchpad.size.models.apple import AppleInsightResults
+from launchpad.size.models.docker import DockerInsightResults
 from launchpad.size.models.insights import BaseInsightResult
 from launchpad.size.models.treemap import FlaggedInsight
 
 
 def build_insight_path_map(
-    insights: AppleInsightResults | AndroidInsightResults | None,
+    insights: AppleInsightResults | AndroidInsightResults | DockerInsightResults | None,
 ) -> dict[str, list[FlaggedInsight]]:
     """
     Map file paths to flagged insights with per-file savings.

@@ -17,6 +17,11 @@ interface FileSavingsInsightResult {
   files: FileSavingsResult[];
 }
 
+const MAX_RENDERED_FILES = 200;
+const MAX_RENDERED_GROUP_FILES = 50;
+const GROUPED_INSIGHTS = ['duplicate_files', 'shadowed_files'];
+const DOCKER_FILE_INSIGHTS = ['unstripped_binaries', 'package_caches', 'development_files', 'documentation'];
+
 interface InsightsDisplayProps {
   data: FileAnalysisReport;
 }
@@ -51,7 +56,7 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
       maxHeight: '200px',
       overflowY: 'auto'
     }}>
-      {files.map((file, index) => (
+      {files.slice(0, MAX_RENDERED_FILES).map((file, index) => (
         <div
           key={index}
           style={{
@@ -87,6 +92,11 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
           </div>
         </div>
       ))}
+      {files.length > MAX_RENDERED_FILES && (
+        <div style={{ padding: '0.5rem', color: '#6c757d', fontSize: '0.8rem' }}>
+          …and {files.length - MAX_RENDERED_FILES} more
+        </div>
+      )}
     </div>
   );
 
@@ -109,6 +119,11 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
       unnecessary_files: 'Unnecessary Files',
       main_binary_exported_symbols: 'Main Binary Export Metadata',
       loose_images: 'Loose Images',
+      shadowed_files: 'Deleted or Overwritten in a Later Layer',
+      unstripped_binaries: 'Unstripped ELF Binaries',
+      package_caches: 'Package Manager Caches',
+      development_files: 'Build-time Files',
+      documentation: 'Docs, Man Pages & Locales',
     };
     return titles[key] || key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   };
@@ -132,6 +147,11 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
       main_binary_exported_symbols: 'Export metadata in main binaries that could be optimized',
       unnecessary_files: 'Unnecessary files that can be removed to save space',
       loose_images: 'Loose image files that could benefit from app thinning via asset catalogs',
+      shadowed_files: 'Files shipped in one layer and removed or replaced by a later one still count toward the image size. Clean up in the same RUN, or use a multi-stage build',
+      unstripped_binaries: 'Executables and shared libraries still carrying DWARF debug info or symbol tables (strip --strip-unneeded)',
+      package_caches: 'apt lists, pip/npm/uv caches and temp files left in the final image',
+      development_files: 'Headers, static libraries, compilers and test suites usually only needed at build time',
+      documentation: 'Man pages, package docs and locale data rarely needed at runtime',
     };
     return descriptions[key] || 'Potential optimization opportunity';
   };
@@ -155,6 +175,11 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
       main_binary_exported_symbols: '📦',
       unnecessary_files: '🗑️',
       loose_images: '🖼️',
+      shadowed_files: '👻',
+      unstripped_binaries: '⚡',
+      package_caches: '🗑️',
+      development_files: '🔧',
+      documentation: '📚',
     };
     return icons[key] || '💡';
   };
@@ -169,7 +194,7 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
     const hasValidSavings = typeof value.total_savings === 'number' && value.total_savings >= 0;
 
     // Handle duplicate files differently (has groups instead of files)
-    if (key === 'duplicate_files') {
+    if (GROUPED_INSIGHTS.includes(key)) {
       const duplicateInsight = value as DuplicateFilesInsightResult;
       const hasGroups = duplicateInsight.groups && Array.isArray(duplicateInsight.groups) && duplicateInsight.groups.length > 0;
       return hasValidSavings || hasGroups;
@@ -204,7 +229,7 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
     }
 
     // Handle insights that now use FileSavingsResult format
-    if (['large_images', 'large_videos', 'large_audio', 'hermes_debug_info', 'unnecessary_files', 'localized_strings', 'localized_strings_minify', 'small_files', 'audio_compression', 'video_compression'].includes(key)) {
+    if (['large_images', 'large_videos', 'large_audio', 'hermes_debug_info', 'unnecessary_files', 'localized_strings', 'localized_strings_minify', 'small_files', 'audio_compression', 'video_compression', ...DOCKER_FILE_INSIGHTS].includes(key)) {
       const fileSavingsInsight = value as FileSavingsInsightResult;
       const hasFiles = fileSavingsInsight.files && Array.isArray(fileSavingsInsight.files) && fileSavingsInsight.files.length > 0;
       return hasValidSavings || hasFiles;
@@ -324,7 +349,7 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
               </div>
             </div>
 
-            {key === 'duplicate_files' ? (
+            {GROUPED_INSIGHTS.includes(key) ? (
               // Handle duplicate files with groups
               (() => {
                 const duplicateInsight = insight as DuplicateFilesInsightResult;
@@ -338,7 +363,7 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
                       fontSize: '1rem',
                       fontWeight: '600'
                     }}>
-                      Duplicate File Groups ({duplicateInsight.groups.length} groups, {totalFiles} files)
+                      File Groups ({duplicateInsight.groups.length} groups, {totalFiles} files)
                     </h4>
                     <div style={{
                       backgroundColor: '#f8f9fa',
@@ -381,7 +406,7 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
                               {formatSize(group.total_savings)} savings
                             </div>
                           </div>
-                          {group.files.map((file, fileIndex) => (
+                          {group.files.slice(0, MAX_RENDERED_GROUP_FILES).map((file, fileIndex) => (
                             <div
                               key={fileIndex}
                               style={{
@@ -415,6 +440,11 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
                               </div>
                             </div>
                           ))}
+                          {group.files.length > MAX_RENDERED_GROUP_FILES && (
+                            <div style={{ paddingTop: '0.3rem', color: '#6c757d', fontSize: '0.75rem' }}>
+                              …and {group.files.length - MAX_RENDERED_GROUP_FILES} more
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -722,7 +752,7 @@ const InsightsDisplay: React.FC<InsightsDisplayProps> = ({ data }) => {
                   </div>
                 );
               })()
-            ) : ['large_images', 'large_videos', 'large_audio', 'hermes_debug_info', 'unnecessary_files', 'localized_strings', 'localized_strings_minify', 'localized_strings_comments', 'small_files', 'audio_compression', 'video_compression'].includes(key) ? (
+            ) : ['large_images', 'large_videos', 'large_audio', 'hermes_debug_info', 'unnecessary_files', 'localized_strings', 'localized_strings_minify', 'localized_strings_comments', 'small_files', 'audio_compression', 'video_compression', ...DOCKER_FILE_INSIGHTS].includes(key) ? (
               // Handle insights that now use FileSavingsResult format
               (() => {
                 const fileSavingsInsight = insight as FileSavingsInsightResult;

@@ -271,7 +271,10 @@ class ArtifactProcessor:
 
     def _parse_artifact(self, organization_id: str, project_id: str, artifact_id: str, path: Path) -> Artifact:
         try:
-            return ArtifactFactory.from_path(path)
+            artifact = ArtifactFactory.from_path(path)
+            if not isinstance(artifact, (AndroidArtifact, AppleArtifact)):
+                raise ValueError("Input is not a supported artifact")
+            return artifact
         except Exception as e:
             logger.exception("Failed to parse artifact")
             self._update_artifact_error_from_exception(
