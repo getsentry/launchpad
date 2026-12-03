@@ -30,6 +30,116 @@ RUN git clone https://github.com/apple/swift-corelibs-libdispatch.git && \
     make -j$(nproc) && \
     make install
 
+# ---------------------------------------------------------------------------
+# Distroless variant (SEC-1090), built with `--target distroless`. Same source,
+# same dependency pins; a Docker Hardened Image to build in and one with no shell
+# and no package manager to ship. The Debian stage below stays last so that a
+# build with no --target keeps producing it.
+# ---------------------------------------------------------------------------
+FROM us-docker.pkg.dev/sentryio/dhi-mirror/python:3.14-debian13-dev AS distroless-builder
+
+ARG TEST_BUILD=false
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PATH="/.venv/bin:$PATH" \
+    UV_PROJECT_ENVIRONMENT=/.venv \
+    UV_COMPILE_BYTECODE=1 \
+    UV_NO_CACHE=1
+
+# Even the -dev base is trimmed: it ships tar but no gzip, so scripts/deps cannot
+# unpack its tarballs, and no `which`, which the JRE's postinst calls. Install those
+# first so the JRE configures cleanly, then everything else. curl is for
+# scripts/deps, build-essential for the lzfse wheel, and the JRE is copied into the
+# runtime stage because the mirror carries no Java image.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends gzip debianutils && \
+    apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    openjdk-21-jre-headless \
+    libbsd0 \
+    libblocksruntime0 \
+    && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m pip --no-cache-dir --disable-pip-version-check install 'uv==0.13.7'
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock ./
+RUN if [ "$TEST_BUILD" = "true" ]; then \
+    uv sync --frozen --no-install-project --group dev; \
+    else \
+    uv sync --frozen --no-install-project --no-dev; \
+    fi
+
+COPY src/ ./src/
+COPY tests/ ./tests/
+COPY scripts/ ./scripts/
+COPY devservices/ ./devservices/
+COPY README.md .
+COPY LICENSE .
+
+RUN if [ "$TEST_BUILD" != "true" ]; then rm -rf tests/_fixtures; fi
+
+RUN if [ "$TEST_BUILD" = "true" ]; then \
+    uv sync --frozen --group dev; \
+    else \
+    uv sync --frozen --no-dev; \
+    fi
+
+# The runtime image has no /usr/local, so deps lands here and the directory is
+# copied over wholesale.
+RUN mkdir -p /usr/local/bin && \
+    python3 scripts/deps --install --local-architecture=x86_64 --local-system=linux && \
+    rm -rf /app/.devenv
+
+COPY scripts/strip/dist/strip scripts/strip/dist/ld /app/scripts/strip/dist/
+RUN echo "4cd01dd28294a3ebeff031d6ba947aee1c2dd9c402f504f9866eec302466b11d  /app/scripts/strip/dist/strip" | sha256sum -c - && \
+    echo "05b2cbe0786aab0e2ffba665a6fe2303d2a9e2e77ac8b18cfc015dffe2c2d3f7  /app/scripts/strip/dist/ld" | sha256sum -c - && \
+    chmod +x /app/scripts/strip/dist/strip /app/scripts/strip/dist/ld
+
+# The four libraries the runtime base lacks, under the exact SONAMEs ld asks for
+# (libdispatch and libBlocksRuntime are requested unversioned).
+COPY --from=libdispatch-build /usr/lib/x86_64-linux-gnu/libdispatch.so* /dist/lib/
+RUN cp /usr/lib/x86_64-linux-gnu/libbsd.so.0 /usr/lib/x86_64-linux-gnu/libmd.so.0 /dist/lib/ && \
+    cp /usr/lib/x86_64-linux-gnu/libBlocksRuntime.so.0 /dist/lib/libBlocksRuntime.so
+
+
+FROM us-docker.pkg.dev/sentryio/dhi-mirror/python:3.14-debian13 AS distroless
+
+# HOME is set because the image has no passwd entry for this uid; uid 1000 is kept
+# so the deployment's securityContext needs no change.
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PATH="/.venv/bin:/opt/java/bin:/usr/local/bin:$PATH" \
+    SENTRY_OPTIONS_DIR=/etc/sentry-options \
+    HOME=/app
+
+COPY --from=distroless-builder --chown=1000:1000 /.venv /.venv
+COPY --from=distroless-builder --chown=1000:1000 /app /app
+COPY --from=distroless-builder /usr/local/bin/ /usr/local/bin/
+COPY --from=distroless-builder /usr/lib/jvm/java-21-openjdk-amd64/ /opt/java/
+# Debian keeps the JVM's config outside the JVM tree and symlinks conf/ at it, so
+# without these two the symlinks dangle and any crypto call fails with
+# "Error loading java.security file".
+COPY --from=distroless-builder /etc/java-21-openjdk/ /etc/java-21-openjdk/
+COPY --from=distroless-builder /etc/ssl/certs/java/ /etc/ssl/certs/java/
+COPY --from=distroless-builder /dist/lib/ /usr/lib/x86_64-linux-gnu/
+COPY sentry-options/schemas /etc/sentry-options/schemas
+
+WORKDIR /app
+USER 1000:1000
+
+ARG LAUNCHPAD_VERSION_SHA
+ENV LAUNCHPAD_VERSION_SHA=$LAUNCHPAD_VERSION_SHA
+
+ENTRYPOINT ["launchpad"]
+CMD ["worker"]
+
+
 # Use Python 3.14 slim image
 FROM ghcr.io/getsentry/image-mirror-library-python:3.14.10-slim-trixie
 
