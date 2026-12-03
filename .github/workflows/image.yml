@@ -44,6 +44,43 @@ jobs:
           tag_nightly: false
           tag_latest: false
 
+  build-distroless:
+    name: build-distroless-amd64
+    if: |
+      github.repository_owner == 'getsentry' && (
+        github.event_name == 'pull_request' ||
+        (github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/release/')))
+      )
+
+    permissions:
+      contents: read
+      packages: write # Needed to push to GHCR
+
+    # amd64 only: the distroless stages hardcode the x86_64 multiarch library
+    # paths, so an arm64 build fails in the builder. Not a regression -- the
+    # published arm64 debian image cannot run the bundled Apple strip either,
+    # because that binary is x86_64 and dynamically linked.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98 # v6.0.1
+
+      - name: Build and push to ghcr.io
+        if: ${{ github.actor != 'dependabot[bot]' && (github.event_name == 'push' || !github.event.pull_request.head.repo.fork) }}
+        uses: getsentry/action-build-and-push-images@b172ab61a5f7eabd58bd42ce231b517e79947c01
+        with:
+          image_name: launchpad
+          platforms: linux/amd64
+          dockerfile_path: "./Dockerfile"
+          build_target: distroless
+          tag_suffix: -distroless
+          ghcr: true
+          tag_latest: false
+          # tag_nightly is left off on purpose: tag_suffix only applies to the
+          # sha tag, so enabling it would publish a bare :nightly and clobber
+          # the Debian image. The alias is passed explicitly instead.
+          tag_nightly: false
+          tags: ${{ (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) && 'ghcr.io/getsentry/launchpad:nightly-distroless' || '' }}
+
   create-manifest:
     name: Create multi-platform manifest
     needs: build-multiplatform
