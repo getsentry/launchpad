@@ -53,10 +53,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "devservices>=1.2.1",
-    "bandit>=1.7.0",
     "debugpy>=1.8.16",
     "memray>=1.0.0",
-    "pip-audit>=2.6.0",
     "pre-commit>=4.3.0",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=6.2.1",
@@ -67,7 +65,6 @@ dev = [
     "pytest>=8.4.2",
     "responses>=0.25.8",
     "ruff==0.15.0",
-    "safety>=3.6.1",
     "ty==0.0.1a20",
     "sortedcontainers-stubs>=2.4.0",
     "sentry-protos>=0.4.11",
