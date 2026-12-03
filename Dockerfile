@@ -38,8 +38,6 @@ RUN git clone https://github.com/apple/swift-corelibs-libdispatch.git && \
 # ---------------------------------------------------------------------------
 FROM us-docker.pkg.dev/sentryio/dhi-mirror/python:3.14-debian13-dev AS distroless-builder
 
-ARG TEST_BUILD=false
-
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/.venv/bin:$PATH" \
@@ -69,37 +67,20 @@ RUN python3 -m pip --no-cache-dir --disable-pip-version-check install 'uv==0.13.
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN if [ "$TEST_BUILD" = "true" ]; then \
-    uv sync --frozen --no-install-project --group dev; \
-    else \
-    uv sync --frozen --no-install-project --no-dev; \
-    fi
+RUN uv sync --frozen --no-install-project --no-dev
 
+# README.md and LICENSE are only here because pyproject.toml names them; the
+# project is installed editable, so the runtime stage takes src/ alone.
 COPY src/ ./src/
-COPY tests/ ./tests/
-COPY scripts/ ./scripts/
-COPY devservices/ ./devservices/
-COPY README.md .
-COPY LICENSE .
-
-RUN if [ "$TEST_BUILD" != "true" ]; then rm -rf tests/_fixtures; fi
-
-RUN if [ "$TEST_BUILD" = "true" ]; then \
-    uv sync --frozen --group dev; \
-    else \
-    uv sync --frozen --no-dev; \
-    fi
+COPY README.md LICENSE ./
+RUN uv sync --frozen --no-dev
 
 # The runtime image has no /usr/local, so deps lands here and the directory is
 # copied over wholesale.
+COPY scripts/deps ./scripts/deps
 RUN mkdir -p /usr/local/bin && \
     python3 scripts/deps --install --local-architecture=x86_64 --local-system=linux && \
     rm -rf /app/.devenv
-
-COPY scripts/strip/dist/strip scripts/strip/dist/ld /app/scripts/strip/dist/
-RUN echo "4cd01dd28294a3ebeff031d6ba947aee1c2dd9c402f504f9866eec302466b11d  /app/scripts/strip/dist/strip" | sha256sum -c - && \
-    echo "05b2cbe0786aab0e2ffba665a6fe2303d2a9e2e77ac8b18cfc015dffe2c2d3f7  /app/scripts/strip/dist/ld" | sha256sum -c - && \
-    chmod +x /app/scripts/strip/dist/strip /app/scripts/strip/dist/ld
 
 # The four libraries the runtime base lacks, under the exact SONAMEs ld asks for
 # (libdispatch and libBlocksRuntime are requested unversioned).
@@ -110,16 +91,20 @@ RUN cp /usr/lib/x86_64-linux-gnu/libbsd.so.0 /usr/lib/x86_64-linux-gnu/libmd.so.
 
 FROM us-docker.pkg.dev/sentryio/dhi-mirror/python:3.14-debian13 AS distroless
 
-# HOME is set because the image has no passwd entry for this uid; uid 1000 is kept
-# so the deployment's securityContext needs no change.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/.venv/bin:/opt/java/bin:/usr/local/bin:$PATH" \
-    SENTRY_OPTIONS_DIR=/etc/sentry-options \
-    HOME=/app
+    SENTRY_OPTIONS_DIR=/etc/sentry-options
 
-COPY --from=distroless-builder --chown=1000:1000 /.venv /.venv
-COPY --from=distroless-builder --chown=1000:1000 /app /app
+# Left root-owned: nothing writes under /app or /.venv at runtime, and the process
+# should not be able to rewrite its own code.
+COPY --from=distroless-builder /.venv /.venv
+COPY --from=distroless-builder /app/src /app/src
+# apple_strip.py finds the bundled strip by walking up to pyproject.toml. strip
+# execs ld from its own directory for its internal link edit, so ld ships too
+# even though no Python code names it.
+COPY pyproject.toml /app/
+COPY scripts/strip/dist/strip scripts/strip/dist/ld /app/scripts/strip/dist/
 COPY --from=distroless-builder /usr/local/bin/ /usr/local/bin/
 COPY --from=distroless-builder /usr/lib/jvm/java-21-openjdk-amd64/ /opt/java/
 # Debian keeps the JVM's config outside the JVM tree and symlinks conf/ at it, so
@@ -131,7 +116,8 @@ COPY --from=distroless-builder /dist/lib/ /usr/lib/x86_64-linux-gnu/
 COPY sentry-options/schemas /etc/sentry-options/schemas
 
 WORKDIR /app
-USER 1000:1000
+# The base image's own nonroot user, numeric so runAsNonRoot can verify it.
+USER 65532:65532
 
 ARG LAUNCHPAD_VERSION_SHA
 ENV LAUNCHPAD_VERSION_SHA=$LAUNCHPAD_VERSION_SHA
