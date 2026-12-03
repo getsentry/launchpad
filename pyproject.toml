@@ -80,6 +80,9 @@ e2e = [
 
 [project.scripts]
 launchpad = "launchpad.cli:main"
+# Stand-ins for the bundletool/apksigner shell launchers we no longer install
+bundletool = "launchpad.utils.android.jar_cli:bundletool"
+apksigner = "launchpad.utils.android.jar_cli:apksigner"
 
 [project.urls]
 Repository = "https://github.com/getsentry/launchpad"
