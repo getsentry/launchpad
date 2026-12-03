@@ -35,13 +35,8 @@ KNOWN_SYSTEMS = {"darwin", "linux"}
 
 @dataclass
 class Bin:
-    text: Optional[str] = None
-    source: Optional[str] = None
-    target: str = ""
-
-    def __post_init__(self):
-        assert bool(self.text) != bool(self.source), f"{self} must define text xor source"
-        assert self.target, f"{self} must define target"
+    source: str
+    target: str
 
 
 @dataclass
@@ -82,7 +77,6 @@ class Dep:
         return os.path.join(self.directory(), "bin")
 
     def get_binary_source_path(self, binary):
-        assert binary.source
         return os.path.join(self.directory(), binary.source)
 
     def get_binary_target_path(self, binary):
@@ -219,12 +213,8 @@ def ensure_good_binary(dep, binary):
     target_path = dep.get_binary_target_path(binary)
     assert os.path.exists(target_path), f"Expected file at {target_path}"
 
-    if binary.text:
-        with open(target_path) as f:
-            assert f.read() == binary.text, f"{target_path} does not match {binary.text}"
-    else:
-        source_path = dep.get_binary_source_path(binary)
-        assert hash_file(source_path) == hash_file(target_path)
+    source_path = dep.get_binary_source_path(binary)
+    assert hash_file(source_path) == hash_file(target_path)
     assert os.stat(target_path).st_mode & stat.S_IEXEC
 
 
@@ -390,12 +380,8 @@ def main():
             for binary in dep.get_binaries():
                 ensure_dir(dep.bin_directory())
                 target_path = dep.get_binary_target_path(binary)
-                if binary.text:
-                    with open(target_path, "w") as f:
-                        f.write(binary.text)
-                else:
-                    source_path = dep.get_binary_source_path(binary)
-                    shutil.copyfile(source_path, target_path)
+                source_path = dep.get_binary_source_path(binary)
+                shutil.copyfile(source_path, target_path)
                 os.chmod(target_path, 0o755)
 
             ensure_good_dep(dep)
