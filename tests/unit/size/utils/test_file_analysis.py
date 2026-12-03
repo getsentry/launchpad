@@ -1,6 +1,5 @@
 """Tests for file analysis functionality."""
 
-import subprocess
 import tempfile
 
 from pathlib import Path
@@ -310,18 +309,37 @@ class TestAnalyzeAppleFiles:
             assert root_dir.size == 4096
             assert root_dir.size == to_nearest_block_size(empty_bundle.stat().st_size, APPLE_FILESYSTEM_BLOCK_SIZE)
 
-    @patch("subprocess.run")
-    def test_file_type_detection_fallback(self, mock_subprocess, mock_xcarchive, temp_app_bundle):
-        """Test file type detection fallback when file command fails."""
+    def test_file_type_detection_fallback(self, mock_xcarchive, temp_app_bundle):
+        """Files with no extension are typed from their magic bytes."""
         mock_xcarchive.get_app_bundle_path.return_value = temp_app_bundle
         mock_xcarchive.get_asset_catalog_details.return_value = []
 
-        unknown_file = temp_app_bundle / "unknown_file"
-        unknown_file.write_bytes(b"some binary data")
-
-        mock_subprocess.side_effect = subprocess.CalledProcessError(1, "file")
+        (temp_app_bundle / "macho_file").write_bytes(b"\xcf\xfa\xed\xfe" + b"\x00" * 28)
+        (temp_app_bundle / "elf_file").write_bytes(b"\x7fELF" + b"\x00" * 28)
+        (temp_app_bundle / "script_file").write_bytes(b"#!/usr/bin/env python3\n")
+        (temp_app_bundle / "text_file").write_text("hello world\n")
+        (temp_app_bundle / "empty_file").write_bytes(b"")
 
         result = analyze_apple_files(mock_xcarchive)
 
         files = {f.path: f for f in result.files}
-        assert files["unknown_file"].file_type == "unknown"
+        assert files["macho_file"].file_type == "macho"
+        assert files["elf_file"].file_type == "executable"
+        assert files["script_file"].file_type == "executable"
+        # Nothing downstream distinguishes these, so they are not named
+        assert files["text_file"].file_type == "unknown"
+        assert files["empty_file"].file_type == "unknown"
+
+    def test_unnamed_file_types_share_the_executable_free_category(self, mock_xcarchive, temp_app_bundle):
+        """Collapsing text and empty into unknown must not move them in the treemap."""
+        mock_xcarchive.get_app_bundle_path.return_value = temp_app_bundle
+        mock_xcarchive.get_asset_catalog_details.return_value = []
+
+        (temp_app_bundle / "text_file").write_text("hello world\n")
+        (temp_app_bundle / "macho_file").write_bytes(b"\xcf\xfa\xed\xfe" + b"\x00" * 28)
+
+        result = analyze_apple_files(mock_xcarchive)
+
+        files = {f.path: f for f in result.files}
+        assert files["text_file"].treemap_type == TreemapType.FILES
+        assert files["macho_file"].treemap_type == TreemapType.EXECUTABLES
