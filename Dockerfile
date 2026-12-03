@@ -116,8 +116,6 @@ COPY --from=distroless-builder /dist/lib/ /usr/lib/x86_64-linux-gnu/
 COPY sentry-options/schemas /etc/sentry-options/schemas
 
 WORKDIR /app
-# The base image's own nonroot user, numeric so runAsNonRoot can verify it.
-USER 65532:65532
 
 ARG LAUNCHPAD_VERSION_SHA
 ENV LAUNCHPAD_VERSION_SHA=$LAUNCHPAD_VERSION_SHA
