@@ -28,6 +28,7 @@ const COLORS = {
   orange: 'hsla(33, 100%, 61%, 0.7)',
   kiwi: 'hsla(69, 80%, 40%, 0.60)',
   cyan: 'hsla(192, 100%, 50%, 0.5)',
+  red: 'hsla(0, 85%, 55%, 0.9)',
 
   white: '#FFFFFF',
 } as const;
@@ -66,6 +67,10 @@ const TYPE_COLORS: Record<TreemapType, string> = {
   [TreemapType.SYMBOLS]: COLORS.cyan,
   [TreemapType.BINARY]: COLORS.cyan,
   [TreemapType.EXTERNAL_METHODS]: COLORS.cyan,
+
+  // Container images
+  [TreemapType.LAYERS]: COLORS.indigo,
+  [TreemapType.WASTED]: COLORS.red,
 
   // Catch-all
   [TreemapType.OTHER]: COLORS.purple,
