@@ -2,15 +2,28 @@ import os
 import sys
 
 from pathlib import Path
-from typing import List, Tuple
+from typing import Callable
 
 import pytest
 
 from launchpad.utils.android import jar_cli
 
 
-@pytest.fixture
-def fake_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+@pytest.mark.parametrize(
+    ("entry_point", "jar", "jvm_args"),
+    [
+        (jar_cli.bundletool, "bundletool.jar", []),
+        # apksigner's launcher gave the JVM a 1 GB heap; nothing else pins that now
+        (jar_cli.apksigner, "apksigner.jar", ["-Xmx1024M"]),
+    ],
+)
+def test_entry_point_execs_the_jar(
+    entry_point: Callable[[], None],
+    jar: str,
+    jvm_args: list[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name in ("java", "bundletool.jar", "apksigner.jar"):
@@ -18,31 +31,12 @@ def fake_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (bin_dir / name).chmod(0o755)
     monkeypatch.delenv("JAVA_HOME", raising=False)
     monkeypatch.setenv("PATH", str(bin_dir))
-    return bin_dir
 
-
-def _record_exec(monkeypatch: pytest.MonkeyPatch) -> List[Tuple[str, List[str]]]:
-    calls: List[Tuple[str, List[str]]] = []
+    calls: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(os, "execv", lambda path, argv: calls.append((path, argv)))
-    return calls
+    monkeypatch.setattr(sys, "argv", ["cmd", "verify", "app.apk"])
 
+    entry_point()
 
-def test_bundletool_entry_point_runs_the_jar(fake_tools: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = _record_exec(monkeypatch)
-    monkeypatch.setattr(sys, "argv", ["bundletool", "build-apks", "--bundle=app.aab"])
-
-    jar_cli.bundletool()
-
-    java = str(fake_tools / "java")
-    assert calls == [(java, [java, "-jar", str(fake_tools / "bundletool.jar"), "build-apks", "--bundle=app.aab"])]
-
-
-def test_apksigner_entry_point_keeps_the_launcher_heap_limit(fake_tools: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = _record_exec(monkeypatch)
-    monkeypatch.setattr(sys, "argv", ["apksigner", "verify", "app.apk"])
-
-    jar_cli.apksigner()
-
-    java = str(fake_tools / "java")
-    expected = [java, "-Xmx1024M", "-jar", str(fake_tools / "apksigner.jar"), "verify", "app.apk"]
-    assert calls == [(java, expected)]
+    java = str(bin_dir / "java")
+    assert calls == [(java, [java, *jvm_args, "-jar", str(bin_dir / jar), "verify", "app.apk"])]
