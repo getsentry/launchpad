@@ -124,6 +124,24 @@ ENTRYPOINT ["launchpad"]
 CMD ["worker"]
 
 
+# ---------------------------------------------------------------------------
+# The distroless image plus the test suite, built with `--target distroless-test`.
+# Nothing can be installed or deleted in the runtime stage above because it has no
+# shell, so the dev dependencies are synced in a separate builder and the test tree
+# is layered onto the finished image. The distroless stage itself is untouched, so a
+# production build is identical whether or not this target is ever used.
+# ---------------------------------------------------------------------------
+FROM distroless-builder AS distroless-test-builder
+
+RUN uv sync --frozen --group dev
+
+
+FROM distroless AS distroless-test
+
+COPY --from=distroless-test-builder /.venv /.venv
+COPY tests/ /app/tests/
+
+
 # Use Python 3.14 slim image
 FROM ghcr.io/getsentry/image-mirror-library-python:3.14.10-slim-trixie
 

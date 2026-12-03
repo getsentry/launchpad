@@ -80,6 +80,34 @@ jobs:
             -e LAUNCHPAD_ENV=development \
             launchpad-test --help
 
+  # Runs the same suite as `test` above, inside the distroless image, so the hardened
+  # base keeps the coverage the debian image has: the bundled Apple strip (which execs
+  # ld), the JVM copied out of the builder, and the shared libraries staged by hand.
+  # Needs no --build-arg: the distroless-test target layers the suite on, because the
+  # runtime stage has no shell to install or delete anything in.
+  test-distroless:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Build distroless image with test suite
+        run: docker build --target distroless-test -t launchpad-distroless-test .
+
+      - name: Run all tests in the distroless image
+        run: |
+          docker run --rm \
+            -e LAUNCHPAD_ENV=development \
+            -e LAUNCHPAD_RPC_SHARED_SECRET="launchpad-test-secret" \
+            --entrypoint python launchpad-distroless-test \
+            -m pytest -n auto tests/ --ignore=tests/e2e -p no:cacheprovider -v
+
+      - name: Test CLI installation and basic functionality in the distroless image
+        run: |
+          docker run --rm \
+            -e LAUNCHPAD_ENV=development \
+            launchpad-distroless-test --help
+
   e2e:
     runs-on: ubuntu-latest
     steps:
