@@ -1,7 +1,6 @@
 import os
 import plistlib
 import stat
-import subprocess
 
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZIP_ZSTANDARD, ZipFile, ZipInfo
@@ -9,6 +8,31 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZIP_ZSTANDARD, ZipFile, ZipInfo
 import pytest
 
 from launchpad.artifacts.artifact_factory import ArtifactFactory
+from launchpad.artifacts.providers.safe_directory import SafeDirectory
+
+
+def extract_with_symlinks(archive: Path, destination: Path) -> None:
+    """Unpack like ``unzip`` does, materialising symlink entries as symlinks.
+
+    ``ZipFile.extractall`` writes them as ordinary files holding the target path, which
+    is exactly the distinction the code signature seal below is checked against.
+    """
+    safe = SafeDirectory(destination)
+    with ZipFile(archive) as zipped:
+        for entry in zipped.infolist():
+            target = safe.resolve(entry.filename)
+            if entry.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            contents = zipped.read(entry)
+            mode = stat.S_IMODE(entry.external_attr >> 16)
+            if stat.S_ISLNK(entry.external_attr >> 16):
+                os.symlink(contents.decode(), target)
+            else:
+                target.write_bytes(contents)
+                if mode:
+                    os.chmod(target, mode)
 
 
 class TestIPA:
@@ -20,7 +44,7 @@ class TestIPA:
             executable = ipa.getinfo("Payload/HackerNews.app/HackerNews")
             assert stat.S_IMODE(executable.external_attr >> 16) == 0o755
 
-        subprocess.run(["unzip", "-q", ipa_path, "-d", tmp_path], check=True)
+        extract_with_symlinks(ipa_path, tmp_path)
         (app,) = (tmp_path / "Payload").glob("*.app")
         resource = Path("PlugIns/HackerNewsHomeWidgetExtension.appex/Fonts_Fonts.bundle")
         with (app / "_CodeSignature/CodeResources").open("rb") as f:
