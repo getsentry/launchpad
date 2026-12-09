@@ -5,7 +5,7 @@ from launchpad.parsers.android.binary.types import XmlAttribute, XmlNode
 from launchpad.utils.logging import get_logger
 
 from ..resources.binary import BinaryResourceTable
-from .manifest import AndroidApplication, AndroidManifest
+from .manifest import AndroidApplication, AndroidManifest, parse_min_sdk_version
 
 logger = get_logger(__name__)
 
@@ -106,7 +106,7 @@ class AxmlUtils:
             if uses_sdk_element
             else "1"
         )
-        min_sdk_version = int(min_sdk_str)  # type: ignore[arg-type]
+        min_sdk_version = parse_min_sdk_version(min_sdk_str)
 
         # Get list of permissions
         permissions = [

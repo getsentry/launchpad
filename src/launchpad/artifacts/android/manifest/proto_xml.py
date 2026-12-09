@@ -12,7 +12,7 @@ from ..resources.protos.Resources_pb2 import (  # type: ignore[attr-defined]
 from ..resources.protos.Resources_pb2 import (
     XmlNode as PbXmlNode,  # type: ignore[attr-defined]
 )
-from .manifest import AndroidApplication, AndroidManifest, DeliveryType
+from .manifest import AndroidApplication, AndroidManifest, DeliveryType, parse_min_sdk_version
 
 logger = get_logger(__name__)
 
@@ -86,7 +86,7 @@ class ProtoXmlUtils:
             )
             or "1"
         )
-        min_sdk_version = int(min_sdk_str)
+        min_sdk_version = parse_min_sdk_version(min_sdk_str)
 
         # Get list of permissions
         permissions = [
