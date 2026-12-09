@@ -7,6 +7,74 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from launchpad.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# API level used by Android for unreleased preview codenames (Build.VERSION_CODES.CUR_DEVELOPMENT)
+CUR_DEVELOPMENT_SDK_VERSION = 10000
+
+# Android allows minSdkVersion to be a platform codename instead of an API level
+SDK_CODENAMES: dict[str, int] = {
+    "Base": 1,
+    "Base11": 2,
+    "Cupcake": 3,
+    "Donut": 4,
+    "Eclair": 5,
+    "Eclair01": 6,
+    "EclairMr1": 7,
+    "Froyo": 8,
+    "Gingerbread": 9,
+    "GingerbreadMr1": 10,
+    "Honeycomb": 11,
+    "HoneycombMr1": 12,
+    "HoneycombMr2": 13,
+    "IceCreamSandwich": 14,
+    "IceCreamSandwichMr1": 15,
+    "JellyBean": 16,
+    "JellyBeanMr1": 17,
+    "JellyBeanMr2": 18,
+    "Kitkat": 19,
+    "KitkatWatch": 20,
+    "Lollipop": 21,
+    "LollipopMr1": 22,
+    "M": 23,
+    "N": 24,
+    "NMr1": 25,
+    "O": 26,
+    "OMr1": 27,
+    "P": 28,
+    "Q": 29,
+    "R": 30,
+    "S": 31,
+    "Sv2": 32,
+    "Tiramisu": 33,
+    "UpsideDownCake": 34,
+    "VanillaIceCream": 35,
+    "Baklava": 36,
+}
+
+
+def parse_min_sdk_version(value: str | None) -> int:
+    """Parse a minSdkVersion value, which may be an API level or a platform codename."""
+    # Default to 1 since Android assumes 1 if not specified
+    if value is None or not value.strip():
+        return 1
+
+    value = value.strip()
+    try:
+        return int(value)
+    except ValueError:
+        pass
+
+    codename_lookup = {name.lower(): level for name, level in SDK_CODENAMES.items()}
+    level = codename_lookup.get(value.lower())
+    if level is not None:
+        return level
+
+    logger.warning(f"Unknown minSdkVersion codename {value!r}, treating as preview SDK")
+    return CUR_DEVELOPMENT_SDK_VERSION
+
 
 class AndroidApplication(BaseModel):
     """Android application information from manifest."""
