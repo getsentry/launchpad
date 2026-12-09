@@ -9,9 +9,7 @@ statusProvider:
   name: github
   config:
     contexts:
-      - 'build-arm64'
       - 'build-amd64'
-      - 'Create multi-platform manifest'
 preReleaseCommand: ""
 targets:
   - id: release

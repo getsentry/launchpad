@@ -68,8 +68,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        TEST_BUILD: "true"
+      # distroless-test is the runtime image with the test tree layered on, which is
+      # what gives the worker tests/_fixtures to analyse.
+      target: distroless-test
     environment:
       PYTHONUNBUFFERED: "1"
       LAUNCHPAD_ENV: "e2e-test"
