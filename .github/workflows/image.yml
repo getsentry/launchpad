@@ -8,10 +8,12 @@ on:
       - release/**
 
 jobs:
-  # amd64 only. The image hardcodes the x86_64 multiarch library paths and installs
-  # the x86_64 Linux dependency set, so an arm64 build is not meaningfully arm64 --
-  # see https://github.com/getsentry/launchpad/issues/784 for what it would take.
-  build-amd64:
+  # Both architectures build the hardened target. The arm64 image is knowingly
+  # degraded -- it ships the x86_64 dependency set, so the bundled Apple strip
+  # cannot run on it -- which is the same state the debian arm64 image was in.
+  # https://github.com/getsentry/launchpad/issues/784 tracks closing that gap.
+  build-multiplatform:
+    name: build-${{ matrix.platform }}
     if: |
       github.repository_owner == 'getsentry' && (
         github.event_name == 'pull_request' ||
@@ -22,7 +24,15 @@ jobs:
       contents: read
       packages: write # Needed to push to GHCR
 
-    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: amd64
+          - os: ubuntu-24.04-arm
+            platform: arm64
+
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98 # v6.0.1
 
@@ -31,10 +41,42 @@ jobs:
         uses: getsentry/action-build-and-push-images@b172ab61a5f7eabd58bd42ce231b517e79947c01
         with:
           image_name: launchpad
-          platforms: linux/amd64
+          platforms: linux/${{ matrix.platform }}
           dockerfile_path: "./Dockerfile"
           build_target: distroless
+          tag_suffix: -${{ matrix.platform }}
           ghcr: true
-          tag_nightly: true
-          # craft publishes :latest from the release target.
+          tag_nightly: false
           tag_latest: false
+
+  create-manifest:
+    name: Create multi-platform manifest
+    needs: build-multiplatform
+    if: |
+      github.repository_owner == 'getsentry'
+      && github.event_name == 'push'
+      && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/heads/release/'))
+
+    permissions:
+      contents: read
+      packages: write
+
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98 # v6.0.1
+
+      - name: Docker Login
+        run: docker login --username '${{ github.actor }}' --password-stdin ghcr.io <<< "$GHCR_TOKEN"
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+
+      - name: Create multiplatform manifests
+        run: |
+          docker buildx imagetools create \
+            --tag ghcr.io/getsentry/launchpad:${{ github.sha }} \
+            --tag ghcr.io/getsentry/launchpad:nightly \
+            ghcr.io/getsentry/launchpad:${{ github.sha }}-amd64 \
+            ghcr.io/getsentry/launchpad:${{ github.sha }}-arm64

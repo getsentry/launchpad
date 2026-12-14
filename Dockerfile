@@ -1,5 +1,6 @@
-# Build libdispatch for the strip binary
-FROM --platform=linux/amd64 ghcr.io/getsentry/image-mirror-library-debian:13.7-slim AS libdispatch-build
+# Build libdispatch for the strip binary. Not platform-pinned: it is linked into the
+# runtime image, so it has to match whatever architecture is being built.
+FROM ghcr.io/getsentry/image-mirror-library-debian:13.7-slim AS libdispatch-build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
@@ -77,16 +78,24 @@ RUN uv sync --frozen --no-dev
 
 # The runtime image has no /usr/local, so deps lands here and the directory is
 # copied over wholesale.
+# Still the x86_64 set on every architecture: there is no aarch64-linux build of
+# cwl-demangle, and scripts/strip/dist holds prebuilt x86_64 binaries. An arm64 image
+# therefore carries working Python and a native JVM but cannot run the bundled Apple
+# strip -- see https://github.com/getsentry/launchpad/issues/784.
 COPY scripts/deps ./scripts/deps
 RUN mkdir -p /usr/local/bin && \
     python3 scripts/deps --install --local-architecture=x86_64 --local-system=linux && \
     rm -rf /app/.devenv
 
 # The four libraries the runtime base lacks, under the exact SONAMEs ld asks for
-# (libdispatch and libBlocksRuntime are requested unversioned).
-COPY --from=libdispatch-build /usr/lib/x86_64-linux-gnu/libdispatch.so* /dist/lib/
-RUN cp /usr/lib/x86_64-linux-gnu/libbsd.so.0 /usr/lib/x86_64-linux-gnu/libmd.so.0 /dist/lib/ && \
-    cp /usr/lib/x86_64-linux-gnu/libBlocksRuntime.so.0 /dist/lib/libBlocksRuntime.so
+# (libdispatch and libBlocksRuntime are requested unversioned). Staged under a fixed
+# path so the runtime stage needs no knowledge of the multiarch triple.
+COPY --from=libdispatch-build /usr/lib/*-linux-gnu/libdispatch.so* /dist/lib/
+RUN cp /usr/lib/*-linux-gnu/libbsd.so.0 /usr/lib/*-linux-gnu/libmd.so.0 /dist/lib/ && \
+    cp /usr/lib/*-linux-gnu/libBlocksRuntime.so.0 /dist/lib/libBlocksRuntime.so
+
+# Likewise the JVM, whose Debian package path carries the architecture.
+RUN mkdir -p /dist/java && cp -a /usr/lib/jvm/java-21-openjdk-*/. /dist/java/
 
 
 FROM us-docker.pkg.dev/sentryio/dhi-mirror/python:3.14-debian13 AS distroless
@@ -106,13 +115,13 @@ COPY --from=distroless-builder /app/src /app/src
 COPY pyproject.toml /app/
 COPY scripts/strip/dist/strip scripts/strip/dist/ld /app/scripts/strip/dist/
 COPY --from=distroless-builder /usr/local/bin/ /usr/local/bin/
-COPY --from=distroless-builder /usr/lib/jvm/java-21-openjdk-amd64/ /opt/java/
+COPY --from=distroless-builder /dist/java/ /opt/java/
 # Debian keeps the JVM's config outside the JVM tree and symlinks conf/ at it, so
 # without these two the symlinks dangle and any crypto call fails with
 # "Error loading java.security file".
 COPY --from=distroless-builder /etc/java-21-openjdk/ /etc/java-21-openjdk/
 COPY --from=distroless-builder /etc/ssl/certs/java/ /etc/ssl/certs/java/
-COPY --from=distroless-builder /dist/lib/ /usr/lib/x86_64-linux-gnu/
+COPY --from=distroless-builder /dist/lib/ /usr/lib/
 COPY sentry-options/schemas /etc/sentry-options/schemas
 
 WORKDIR /app
