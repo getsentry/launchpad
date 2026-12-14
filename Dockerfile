@@ -1,5 +1,6 @@
-# Build libdispatch for the strip binary
-FROM --platform=linux/amd64 ghcr.io/getsentry/image-mirror-library-debian:13.7-slim AS libdispatch-build
+# Build libdispatch for the strip binary. Not platform-pinned: it is linked into the
+# runtime image, so it has to match whatever architecture is being built.
+FROM ghcr.io/getsentry/image-mirror-library-debian:13.7-slim AS libdispatch-build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
@@ -31,10 +32,10 @@ RUN git clone https://github.com/apple/swift-corelibs-libdispatch.git && \
     make install
 
 # ---------------------------------------------------------------------------
-# Distroless variant (SEC-1090), built with `--target distroless`. Same source,
-# same dependency pins; a Docker Hardened Image to build in and one with no shell
-# and no package manager to ship. The Debian stage below stays last so that a
-# build with no --target keeps producing it.
+# The runtime image (SEC-1090): a Docker Hardened Image to build in, and one with
+# no shell and no package manager to ship. The JRE, the hand-staged shared
+# libraries and the bundled strip are all carried over from the builder, because
+# nothing can be installed in a stage with no shell.
 # ---------------------------------------------------------------------------
 FROM us-docker.pkg.dev/sentryio/dhi-mirror/python:3.14-debian13-dev AS distroless-builder
 
@@ -77,16 +78,24 @@ RUN uv sync --frozen --no-dev
 
 # The runtime image has no /usr/local, so deps lands here and the directory is
 # copied over wholesale.
+# Still the x86_64 set on every architecture: there is no aarch64-linux build of
+# cwl-demangle, and scripts/strip/dist holds prebuilt x86_64 binaries. An arm64 image
+# therefore carries working Python and a native JVM but cannot run the bundled Apple
+# strip -- see https://github.com/getsentry/launchpad/issues/784.
 COPY scripts/deps ./scripts/deps
 RUN mkdir -p /usr/local/bin && \
     python3 scripts/deps --install --local-architecture=x86_64 --local-system=linux && \
     rm -rf /app/.devenv
 
 # The four libraries the runtime base lacks, under the exact SONAMEs ld asks for
-# (libdispatch and libBlocksRuntime are requested unversioned).
-COPY --from=libdispatch-build /usr/lib/x86_64-linux-gnu/libdispatch.so* /dist/lib/
-RUN cp /usr/lib/x86_64-linux-gnu/libbsd.so.0 /usr/lib/x86_64-linux-gnu/libmd.so.0 /dist/lib/ && \
-    cp /usr/lib/x86_64-linux-gnu/libBlocksRuntime.so.0 /dist/lib/libBlocksRuntime.so
+# (libdispatch and libBlocksRuntime are requested unversioned). Staged under a fixed
+# path so the runtime stage needs no knowledge of the multiarch triple.
+COPY --from=libdispatch-build /usr/lib/*-linux-gnu/libdispatch.so* /dist/lib/
+RUN cp /usr/lib/*-linux-gnu/libbsd.so.0 /usr/lib/*-linux-gnu/libmd.so.0 /dist/lib/ && \
+    cp /usr/lib/*-linux-gnu/libBlocksRuntime.so.0 /dist/lib/libBlocksRuntime.so
+
+# Likewise the JVM, whose Debian package path carries the architecture.
+RUN mkdir -p /dist/java && cp -a /usr/lib/jvm/java-21-openjdk-*/. /dist/java/
 
 
 FROM us-docker.pkg.dev/sentryio/dhi-mirror/python:3.14-debian13 AS distroless
@@ -106,13 +115,13 @@ COPY --from=distroless-builder /app/src /app/src
 COPY pyproject.toml /app/
 COPY scripts/strip/dist/strip scripts/strip/dist/ld /app/scripts/strip/dist/
 COPY --from=distroless-builder /usr/local/bin/ /usr/local/bin/
-COPY --from=distroless-builder /usr/lib/jvm/java-21-openjdk-amd64/ /opt/java/
+COPY --from=distroless-builder /dist/java/ /opt/java/
 # Debian keeps the JVM's config outside the JVM tree and symlinks conf/ at it, so
 # without these two the symlinks dangle and any crypto call fails with
 # "Error loading java.security file".
 COPY --from=distroless-builder /etc/java-21-openjdk/ /etc/java-21-openjdk/
 COPY --from=distroless-builder /etc/ssl/certs/java/ /etc/ssl/certs/java/
-COPY --from=distroless-builder /dist/lib/ /usr/lib/x86_64-linux-gnu/
+COPY --from=distroless-builder /dist/lib/ /usr/lib/
 COPY sentry-options/schemas /etc/sentry-options/schemas
 
 WORKDIR /app
@@ -141,108 +150,9 @@ FROM distroless AS distroless-test
 COPY --from=distroless-test-builder /.venv /.venv
 COPY tests/ /app/tests/
 
-
-# Use Python 3.14 slim image
-FROM ghcr.io/getsentry/image-mirror-library-python:3.14.10-slim-trixie
-
-# Build argument to determine if this is a test build
-ARG TEST_BUILD=false
-
-# Set environment variables
-ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1 \
-    PATH="/.venv/bin:$PATH" \
-    UV_PROJECT_ENVIRONMENT=/.venv \
-    UV_COMPILE_BYTECODE=1 \
-    UV_NO_CACHE=1 \
-    SENTRY_OPTIONS_DIR=/etc/sentry-options
-
-# Install uv
-RUN python3 -m pip --no-cache-dir --disable-pip-version-check install 'uv==0.13.7'
-
-# Create app user and group
-RUN groupadd --gid 1000 app && \
-    useradd --uid 1000 --gid app --shell /bin/bash --create-home app
-
-# Install system dependencies including JRE 21 and FFmpeg
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-    curl \
-    git \
-    build-essential \
-    openjdk-21-jre-headless \
-    libbsd0 \
-    liblzma5 \
-    zlib1g \
-    libblocksruntime0 \
-    ffmpeg \
-    && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-
-# Set working directory
-WORKDIR /app
-
-# Copy dependency manifests first for better layer caching
-COPY pyproject.toml uv.lock ./
-
-# Install Python dependencies (excluding the project itself)
-RUN if [ "$TEST_BUILD" = "true" ]; then \
-    uv sync --frozen --no-install-project --group dev; \
-    else \
-    uv sync --frozen --no-install-project --no-dev; \
-    fi
-
-# Copy source code, tests, and scripts
-COPY src/ ./src/
-COPY tests/ ./tests/
-COPY scripts/ ./scripts/
-COPY devservices/ ./devservices/
-COPY README.md .
-COPY LICENSE .
-
-COPY sentry-options/schemas /etc/sentry-options/schemas
-
-# Copy libdispatch from the build stage
-COPY --from=libdispatch-build /usr/lib/x86_64-linux-gnu/libdispatch.so* /usr/lib/x86_64-linux-gnu/
-
-# Copy and verify the strip and ld binaries, then make them executable.
-# strip execs ld from this directory for its internal link edit (-S -T -x), so ld is
-# required at runtime even though no Python code names it.
-COPY scripts/strip/dist/strip scripts/strip/dist/ld /app/scripts/strip/dist/
-RUN echo "4cd01dd28294a3ebeff031d6ba947aee1c2dd9c402f504f9866eec302466b11d  /app/scripts/strip/dist/strip" | sha256sum -c - && \
-    echo "05b2cbe0786aab0e2ffba665a6fe2303d2a9e2e77ac8b18cfc015dffe2c2d3f7  /app/scripts/strip/dist/ld" | sha256sum -c - && \
-    chmod +x /app/scripts/strip/dist/strip /app/scripts/strip/dist/ld && \
-    ln -sf /usr/lib/x86_64-linux-gnu/libBlocksRuntime.so.0 /usr/lib/x86_64-linux-gnu/libBlocksRuntime.so && \
-    ldconfig
-
-# Conditionally copy test fixtures only for test builds
-RUN if [ "$TEST_BUILD" = "true" ]; then \
-    echo "Test build detected - including test fixtures"; \
-    else \
-    echo "Production build - excluding test fixtures"; \
-    rm -rf tests/_fixtures; \
-    fi
-
-# Install the project itself
-RUN if [ "$TEST_BUILD" = "true" ]; then \
-    uv sync --frozen --group dev; \
-    else \
-    uv sync --frozen --no-dev; \
-    fi
-
-RUN python scripts/deps --install --local-architecture=x86_64 --local-system=linux && \
-    rm -rf /app/.devenv
-
-# Change ownership to app user
-RUN chown -R app:app /app
-
-# Switch to app user
-USER app
-
-ARG LAUNCHPAD_VERSION_SHA
-ENV LAUNCHPAD_VERSION_SHA=$LAUNCHPAD_VERSION_SHA
-
-# Default command
-ENTRYPOINT ["launchpad"]
-CMD ["worker"]
+# ---------------------------------------------------------------------------
+# The default target. distroless-test derives FROM distroless, so it would
+# otherwise be the last stage and a build with no --target would quietly produce
+# the image with the test tree in it. This keeps the runtime image the default.
+# ---------------------------------------------------------------------------
+FROM distroless

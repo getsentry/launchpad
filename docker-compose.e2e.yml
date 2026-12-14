@@ -68,8 +68,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        TEST_BUILD: "true"
+      # The image we actually ship. The worker needs no test tree here: the runner
+      # holds the fixtures and uploads them, and the worker pulls them back over
+      # HTTP from mock-sentry-api.
+      target: distroless
+    # The image is x86_64 only, so the builder's hand-staged libraries cannot be
+    # assembled on an arm64 host. Same reason taskbroker pins it above.
+    platform: linux/amd64
     environment:
       PYTHONUNBUFFERED: "1"
       LAUNCHPAD_ENV: "e2e-test"
