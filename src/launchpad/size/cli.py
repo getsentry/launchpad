@@ -11,6 +11,7 @@ from launchpad.parsers.android.dex.dex_mapping import DexMapping
 from launchpad.size.models.android import AndroidAnalysisResults
 from launchpad.size.models.apple import AppleAnalysisResults
 from launchpad.size.models.common import BaseAnalysisResults, FileAnalysis
+from launchpad.size.models.docker import DockerAnalysisResults
 from launchpad.size.runner import do_size, write_results_as_json
 from launchpad.utils.console import console
 from launchpad.utils.logging import setup_logging
@@ -57,6 +58,11 @@ from launchpad.utils.logging import setup_logging
     is_flag=True,
     help="Skip treemap generation for hierarchical size analysis.",
 )
+@click.option(
+    "--skip-download-size",
+    is_flag=True,
+    help="Container images: skip estimating compressed (pull) size of uncompressed layers.",
+)
 def size_command(
     input_path: Path,
     output: TextIO,
@@ -66,6 +72,7 @@ def size_command(
     skip_symbols: bool,
     skip_component_analysis: bool,
     skip_treemap: bool,
+    skip_download_size: bool,
     quiet: bool,
     output_format: str,
 ) -> None:
@@ -86,6 +93,7 @@ def size_command(
     flags["skip_symbols"] = skip_symbols
     flags["skip_component_analysis"] = skip_component_analysis
     flags["skip_treemap"] = skip_treemap
+    flags["skip_download_size"] = skip_download_size
     if working_dir:
         flags["working_dir"] = working_dir
 
@@ -162,6 +170,8 @@ def _print_results_as_table(results: BaseAnalysisResults) -> None:
         _print_android_table_output(results)
     elif isinstance(results, AppleAnalysisResults):
         _print_apple_table_output(results)
+    elif isinstance(results, DockerAnalysisResults):
+        _print_docker_table_output(results)
     else:
         raise ValueError(f"Unknown results kind {results}")
 
@@ -203,6 +213,59 @@ def _print_android_table_output(results: AndroidAnalysisResults) -> None:
     console.print()
 
     _print_file_analysis_table(results.file_analysis)
+
+
+def _print_docker_table_output(results: DockerAnalysisResults) -> None:
+    info = results.app_info
+    image_table = Table(title="Image", show_header=True, header_style="bold magenta")
+    image_table.add_column("Property", style="cyan")
+    image_table.add_column("Value")
+    image_table.add_row("Reference", info.name)
+    image_table.add_row("Image ID", info.config_digest)
+    image_table.add_row("Platform", f"{info.os}/{info.architecture}")
+    image_table.add_row("Uncompressed size", _format_bytes(results.install_size))
+    estimated = any(layer.download_size_estimated for layer in results.layers)
+    image_table.add_row(
+        "Download size", _format_bytes(results.download_size) + (" (gzip estimate)" if estimated else "")
+    )
+    wasted = sum(layer.wasted_size for layer in results.layers)
+    image_table.add_row("Wasted by later layers", _format_bytes(wasted))
+    console.print(image_table)
+    console.print()
+
+    layer_table = Table(title="Layers", show_header=True, header_style="bold green")
+    layer_table.add_column("#", justify="right", no_wrap=True, min_width=2)
+    layer_table.add_column("Size", justify="right", no_wrap=True, min_width=9)
+    layer_table.add_column("Download", justify="right", no_wrap=True, min_width=9)
+    layer_table.add_column("Wasted", justify="right", style="red", no_wrap=True, min_width=9)
+    layer_table.add_column("Files", justify="right", no_wrap=True, min_width=6)
+    layer_table.add_column("Created by", overflow="ellipsis", no_wrap=True, max_width=100)
+    for layer in results.layers:
+        layer_table.add_row(
+            str(layer.index),
+            _format_bytes(layer.size),
+            _format_bytes(layer.download_size),
+            _format_bytes(layer.wasted_size) if layer.wasted_size else "",
+            str(layer.file_count),
+            layer.created_by or "",
+        )
+    console.print(layer_table)
+    console.print()
+
+    if results.insights:
+        insight_table = Table(title="Insights", show_header=True, header_style="bold yellow")
+        insight_table.add_column("Insight", style="cyan")
+        insight_table.add_column("Potential savings", justify="right")
+        insight_table.add_column("Top offender")
+        for name in type(results.insights).model_fields:
+            insight = getattr(results.insights, name)
+            if insight is None:
+                continue
+            pairs = sorted(insight.get_file_path_savings(), key=lambda p: -p[1])
+            top = f"{pairs[0][0]} ({_format_bytes(pairs[0][1])})" if pairs else ""
+            insight_table.add_row(name.replace("_", " "), _format_bytes(insight.total_savings), top)
+        console.print(insight_table)
+        console.print()
 
 
 def _print_file_analysis_table(file_analysis: FileAnalysis) -> None:
