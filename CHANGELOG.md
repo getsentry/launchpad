@@ -8,6 +8,92 @@
 
 - (security) Add SafeDirectory to enforce path traversal checks by @runningcode in [#623](https://github.com/getsentry/launchpad/pull/623)
 
+## 26.12.0
+
+### New Features ✨
+
+#### Deploy
+
+- Deploy the plain image tag in every region by @oioki with @claude in [#786](https://github.com/getsentry/launchpad/pull/786)
+- Run the distroless launchpad image in us by @oioki with @claude in [#783](https://github.com/getsentry/launchpad/pull/783)
+- Run the distroless launchpad image in de by @oioki with @claude in [#779](https://github.com/getsentry/launchpad/pull/779)
+- Run the distroless launchpad image in s4s2 by @oioki with @claude in [#777](https://github.com/getsentry/launchpad/pull/777)
+
+#### Worker
+
+- Serve push health checks on LAUNCHPAD_WORKER_HEALTH_PORT by @evanh in [#751](https://github.com/getsentry/launchpad/pull/751)
+- Expose occupancy for Prometheus scraping by @enochtangg with @claude in [#735](https://github.com/getsentry/launchpad/pull/735)
+
+### Bug Fixes 🐛
+
+#### Android
+
+- Support platform codenames in minSdkVersion manifest parsing by @sentry in [#788](https://github.com/getsentry/launchpad/pull/788)
+- Validate bounds when parsing binary resources by @chromy in [#757](https://github.com/getsentry/launchpad/pull/757)
+
+#### Other
+
+- (ios) Preserve signed bundle symlinks when generating IPAs by @jamieQ in [#761](https://github.com/getsentry/launchpad/pull/761)
+- (taskbroker) Bump taskbroker-client to 0.20.38 by @evanh in [#755](https://github.com/getsentry/launchpad/pull/755)
+
+### Internal Changes 🔧
+
+#### Deps
+
+- Bump pydantic to 2.14.4 by @oioki in [#782](https://github.com/getsentry/launchpad/pull/782)
+- Remove unused safety, pip-audit and bandit dev deps by @oioki in [#773](https://github.com/getsentry/launchpad/pull/773)
+- Bump echarts and echarts-for-react in /web by @dependabot in [#766](https://github.com/getsentry/launchpad/pull/766)
+- Bump joserfc from 1.7.0 to 1.7.6 by @dependabot in [#746](https://github.com/getsentry/launchpad/pull/746)
+- Bump authlib from 1.7.2 to 1.9.1 by @dependabot in [#739](https://github.com/getsentry/launchpad/pull/739)
+- Bump minimatch and typescript-eslint in /web by @dependabot in [#765](https://github.com/getsentry/launchpad/pull/765)
+- Bump opentelemetry-api from 1.45.1 to 1.45.2 in /tests/e2e/mock-sentry-api by @dependabot in [#745](https://github.com/getsentry/launchpad/pull/745)
+- Bump postcss from 8.5.5 to 8.5.33 in /web by @dependabot in [#742](https://github.com/getsentry/launchpad/pull/742)
+- Bump source-map-js from 1.2.1 to 1.2.2 in /web by @dependabot in [#740](https://github.com/getsentry/launchpad/pull/740)
+- Bump rollup from 4.43.0 to 4.68.7 in /web by @dependabot in [#738](https://github.com/getsentry/launchpad/pull/738)
+- Bump virtualenv from 21.14.9 to 21.14.13 by @dependabot in [#747](https://github.com/getsentry/launchpad/pull/747)
+- Bump anyio from 4.13.0 to 4.14.2 by @dependabot in [#693](https://github.com/getsentry/launchpad/pull/693)
+- Bump taskbroker-client to 0.20.36 by @evanh with @claude in [#736](https://github.com/getsentry/launchpad/pull/736)
+- Bump pillow from 12.3.0 to 13.0.0 by @dependabot in [#707](https://github.com/getsentry/launchpad/pull/707)
+- Bump pyjwt from 2.13.0 to 2.15.0 by @dependabot in [#708](https://github.com/getsentry/launchpad/pull/708)
+
+#### Deps Dev
+
+- Bump cross-spawn from 7.0.6 to 7.1.2 in /web by @dependabot in [#780](https://github.com/getsentry/launchpad/pull/780)
+- Bump @babel/core from 7.27.4 to 7.29.16 in /web by @dependabot in [#764](https://github.com/getsentry/launchpad/pull/764)
+- Bump @humanfs/node from 0.16.6 to 0.16.8 in /web by @dependabot in [#763](https://github.com/getsentry/launchpad/pull/763)
+- Bump minimatch from 9.0.5 to 9.0.9 in /web by @dependabot in [#748](https://github.com/getsentry/launchpad/pull/748)
+- Bump vite from 6.4.2 to 6.4.6 in /web by @dependabot in [#744](https://github.com/getsentry/launchpad/pull/744)
+- Bump browserslist from 4.25.0 to 4.29.6 in /web by @dependabot in [#743](https://github.com/getsentry/launchpad/pull/743)
+- Bump brace-expansion from 2.0.2 to 2.1.8 in /web by @dependabot in [#741](https://github.com/getsentry/launchpad/pull/741)
+- Bump flatted from 3.3.3 to 3.4.4 in /web by @dependabot in [#737](https://github.com/getsentry/launchpad/pull/737)
+
+#### Gocd
+
+- Fan out launchpad deploys from s4s2 to de and us in parallel by @NicoHinderling with @sentry-junior in [#769](https://github.com/getsentry/launchpad/pull/769)
+- Deploy every region through ArgoCD only by @tnt-sentry in [#753](https://github.com/getsentry/launchpad/pull/753)
+- Remove the deploy-canary stage by @tnt-sentry in [#754](https://github.com/getsentry/launchpad/pull/754)
+- Deploy s4s2 through ArgoCD only by @tnt-sentry in [#752](https://github.com/getsentry/launchpad/pull/752)
+
+#### Size
+
+- Detect file types from magic bytes instead of file(1) by @oioki with @claude in [#768](https://github.com/getsentry/launchpad/pull/768)
+- Compute zip metadata size without building a zip by @NicoHinderling and @oioki with @claude in [#697](https://github.com/getsentry/launchpad/pull/697)
+
+#### Other
+
+- (android) Invoke the bundletool and apksigner jars directly by @oioki with @claude in [#771](https://github.com/getsentry/launchpad/pull/771)
+- (cloudbuild) Publish the distroless image under the plain tags by @oioki with @claude in [#785](https://github.com/getsentry/launchpad/pull/785)
+- (docker) Move to Debian 13 and JRE 21 by @oioki in [#750](https://github.com/getsentry/launchpad/pull/750)
+- (objectstore) Upload app icons without compression by @jan-auer with @sentry-junior in [#749](https://github.com/getsentry/launchpad/pull/749)
+- (release) Update .craft.yml for craft 3.9.0 by @BYK with @sentry-junior in [#729](https://github.com/getsentry/launchpad/pull/729)
+- Drop the debian image variant by @oioki with @claude in [#787](https://github.com/getsentry/launchpad/pull/787)
+- Bump action-enforce-license-compliance for Sentry CLI v4 by @BYK with @sentry-junior in [#781](https://github.com/getsentry/launchpad/pull/781)
+- Run the test suite in the distroless image by @oioki with @claude in [#778](https://github.com/getsentry/launchpad/pull/778)
+- Publish a distroless image variant to ghcr.io by @oioki with @claude in [#776](https://github.com/getsentry/launchpad/pull/776)
+- Add a distroless image variant behind --target distroless by @oioki with @claude in [#775](https://github.com/getsentry/launchpad/pull/775)
+- Stop installing zip, unzip and file by @oioki with @claude in [#774](https://github.com/getsentry/launchpad/pull/774)
+- Probe container health without a shell by @oioki with @claude in [#767](https://github.com/getsentry/launchpad/pull/767)
+
 ## 26.11.0
 
 ### New Features ✨
