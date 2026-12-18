@@ -80,7 +80,7 @@ Options:
 
 ### Service Development
 
-For full end-to-end development alongside the Sentry monolith, first run `sentry` in one terminal:
+For full end-to-end development alongside the Sentry monolith, first run `sentry` in one terminal. `devservices` comes from [getsentry/setup](https://github.com/getsentry/setup)'s global tools. Without getsentry/setup, install it with `uv tool install devservices`.
 
 ```bash
 devenv sync
