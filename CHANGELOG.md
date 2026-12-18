@@ -8,6 +8,12 @@
 
 - (security) Add SafeDirectory to enforce path traversal checks by @runningcode in [#623](https://github.com/getsentry/launchpad/pull/623)
 
+## 26.12.1
+
+### Internal Changes 🔧
+
+- (deps) Bump taskbroker-client to 0.20.40 by @untitaker with @sentry-junior in [#791](https://github.com/getsentry/launchpad/pull/791)
+
 ## 26.12.0
 
 ### New Features ✨
