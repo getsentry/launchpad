@@ -49,6 +49,10 @@ class TreemapType(str, Enum):
     # Binary section categories
     BINARY = "binary"
 
+    # Container image categories
+    LAYERS = "layers"
+    WASTED = "wasted"  # Shipped in a layer but deleted/overwritten by a later one
+
     # Generic categories
     OTHER = "other"
     UNMAPPED = "unmapped"
