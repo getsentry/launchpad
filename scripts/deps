@@ -9,7 +9,7 @@ local development, CI, and production. We ideally want use the same
 pinned version of the dependencies in three situations and specify
 those versions in a single place.
 
-This script can be invoked from: devenv, make, and, manually.
+This script can be invoked from: make, and, manually.
 """
 
 from dataclasses import dataclass
