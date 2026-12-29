@@ -52,7 +52,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "devservices>=1.2.1",
     "debugpy>=1.8.16",
     "memray>=1.0.0",
     "pre-commit>=4.3.0",

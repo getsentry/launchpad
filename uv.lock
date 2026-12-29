@@ -427,22 +427,6 @@ wheels = [
 ]
 
 [[package]]
-name = "devservices"
-version = "1.4.0"
-source = { registry = "https://sfw.security.sentry.io/pypi/simple" }
-dependencies = [
-    { name = "packaging" },
-    { name = "pyyaml" },
-    { name = "sentry-devenv" },
-    { name = "sentry-sdk" },
-    { name = "supervisor" },
-]
-sdist = { url = "https://sfw.security.sentry.io/pypi/packages/09/b2/61f40aad0188fd929dea9ee34b1971dc0b278bde18207135fe88d4e157d6/devservices-1.4.0.tar.gz", hash = "sha256:c81af757ed8612424461dbc1c519950503e2f48d72b8a10a7cd7c2503126124d", size = 93621, upload-time = "2026-06-02T16:17:16.164Z" }
-wheels = [
-    { url = "https://sfw.security.sentry.io/pypi/packages/56/9f/62b0fea6019fbf60ae726a4ba6d85efa679cb1145eefbc81646afdac485c/devservices-1.4.0-py3-none-any.whl", hash = "sha256:259b2cbf8f129474cddcef2d952e1b23a22d274ea50cca816db4c97789bfbf8c", size = 120995, upload-time = "2026-06-02T16:17:14.97Z" },
-]
-
-[[package]]
 name = "distlib"
 version = "0.4.4"
 source = { registry = "https://sfw.security.sentry.io/pypi/simple" }
@@ -713,7 +697,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "debugpy" },
-    { name = "devservices" },
     { name = "memray" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -764,7 +747,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "debugpy", specifier = ">=1.8.16" },
-    { name = "devservices", specifier = ">=1.2.1" },
     { name = "memray", specifier = ">=1.0.0" },
     { name = "pre-commit", specifier = ">=4.3.0" },
     { name = "pytest", specifier = ">=8.4.2" },
@@ -1644,19 +1626,6 @@ wheels = [
 ]
 
 [[package]]
-name = "sentry-devenv"
-version = "1.28.0"
-source = { registry = "https://sfw.security.sentry.io/pypi/simple" }
-dependencies = [
-    { name = "sentry-sdk" },
-    { name = "typing-extensions" },
-]
-sdist = { url = "https://sfw.security.sentry.io/pypi/packages/f9/8d/04c8feef94887db606f6ea4e7cc13e632f5148ddeded83ab05d7b353d6d8/sentry_devenv-1.28.0.tar.gz", hash = "sha256:c8543b6d427423618e3a599047ad6c19dce43a4f451cbbe4a97829dab76a995a", size = 48574, upload-time = "2026-02-13T01:34:57.196Z" }
-wheels = [
-    { url = "https://sfw.security.sentry.io/pypi/packages/cf/dd/efcbce305916a9e36f0dd4610007affb4f269b3fd994ae59e97d557eec25/sentry_devenv-1.28.0-py3-none-any.whl", hash = "sha256:304b603c561c4a0a206c7d1346aebf8ec44e6175f44ecce0b9c1a5848fb3f7ca", size = 68491, upload-time = "2026-02-13T01:34:55.714Z" },
-]
-
-[[package]]
 name = "sentry-options"
 version = "1.2.10"
 source = { registry = "https://sfw.security.sentry.io/pypi/simple" }
@@ -1729,15 +1698,6 @@ dependencies = [
 sdist = { url = "https://sfw.security.sentry.io/pypi/packages/19/13/2940fafc136048ec99c932bf0077613f1ae4693a313705162982335fe5fb/sortedcontainers_stubs-2.4.3.tar.gz", hash = "sha256:ba172daceda4bd617d2f6ffd24582261a494da92705409651967faa40ebc75dd", size = 6186, upload-time = "2025-04-23T07:42:00.238Z" }
 wheels = [
     { url = "https://sfw.security.sentry.io/pypi/packages/87/3e/b0fbd7621e6430d33d234ad5e2dc9b0d4df575518f4790a2af934e1029ea/sortedcontainers_stubs-2.4.3-py3-none-any.whl", hash = "sha256:4496109dfa6645e4b675f57fbc7e42ec4d1bed2c74aab7fa379e0795e49fe406", size = 8816, upload-time = "2025-04-23T07:41:58.625Z" },
-]
-
-[[package]]
-name = "supervisor"
-version = "4.3.0"
-source = { registry = "https://sfw.security.sentry.io/pypi/simple" }
-sdist = { url = "https://sfw.security.sentry.io/pypi/packages/a9/b5/37e7a3706de436a8a2d75334711dad1afb4ddffab09f25e31d89e467542f/supervisor-4.3.0.tar.gz", hash = "sha256:4a2bf149adf42997e1bb44b70c43b613275ec9852c3edacca86a9166b27e945e", size = 468912, upload-time = "2025-08-23T18:25:02.418Z" }
-wheels = [
-    { url = "https://sfw.security.sentry.io/pypi/packages/0e/65/5e726c372da8a5e35022a94388b12252710aad0c2351699c3d76ae8dba78/supervisor-4.3.0-py2.py3-none-any.whl", hash = "sha256:0bcb763fddafba410f35cbde226aa7f8514b9fb82eb05a0c85f6588d1c13f8db", size = 320736, upload-time = "2025-08-23T18:25:00.767Z" },
 ]
 
 [[package]]
