@@ -12,7 +12,7 @@ Always use `uv run` to run scripts instead of manually invoking python.
 
 ```bash
 # Setup
-devenv sync                    # or: make install-dev && source .venv/bin/activate
+make install-dev               # Python dependencies, build tools and git hooks
 
 # Code quality (run before committing)
 make check                     # All checks: lint, format, types, deps

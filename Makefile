@@ -11,6 +11,7 @@ install-dev: ## Install all dependencies including dev tools
 	uv sync --group dev
 	$(VENV_DIR)/bin/python scripts/deps
 	$(VENV_DIR)/bin/pre-commit install
+	hook=$$(git rev-parse --git-path hooks/post-merge) && ln -sf "$(CURDIR)/config/hooks/post-merge" "$$hook"
 
 test:
 	uv run pytest -n auto tests/unit/ tests/integration/ -v
