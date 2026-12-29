@@ -16,23 +16,14 @@ grep_pattern="uv.lock|migrations"
 if grep -E --quiet "$grep_pattern" "$files_changed_upstream"; then
   cat <<EOF
 
-[${red}${bold}!!!${reset}] ${red} It looks like some dependencies have changed. Run devenv sync to resync your environment.${reset}
+[${red}${bold}!!!${reset}] ${red} It looks like some dependencies have changed. Run make install-dev to resync your environment.${reset}
 
 EOF
 
   if [[ "$SENTRY_POST_MERGE_AUTO_UPDATE" ]]; then
-    if [ -f .venv/bin/devenv ]; then
-        DEVENV=.venv/bin/devenv
-    else
-        DEVENV=devenv
-    fi
-    echo "${yellow}Automatically running devenv sync because SENTRY_POST_MERGE_AUTO_UPDATE is set.${reset}"
-    if ! command -v "$DEVENV" >/dev/null 2>&1; then
-        echo "devenv not found! install: https://github.com/getsentry/devenv#install"
-        exit 1
-    fi
-    "$DEVENV" sync
+    echo "${yellow}Automatically running make install-dev because SENTRY_POST_MERGE_AUTO_UPDATE is set.${reset}"
+    make install-dev
   else
-    echo "${yellow}If you want devenv sync to be executed automatically after pulling code, you can export the SENTRY_POST_MERGE_AUTO_UPDATE variable.${reset}"
+    echo "${yellow}If you want make install-dev to be executed automatically after pulling code, you can export the SENTRY_POST_MERGE_AUTO_UPDATE variable.${reset}"
   fi
 fi
