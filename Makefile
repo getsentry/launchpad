@@ -8,7 +8,7 @@ help:
 VENV_DIR := .venv
 
 install-dev: ## Install all dependencies including dev tools
-	uv sync --group dev
+	uv sync --locked --group dev
 	$(VENV_DIR)/bin/python scripts/deps
 	$(VENV_DIR)/bin/pre-commit install
 
@@ -41,16 +41,16 @@ coverage:
 
 # Code quality targets (using ruff and ty)
 check-lint:
-	uv run ruff check src/ tests/
+	uv run --locked ruff check src/ tests/
 
 check-format:  ## Check code format without modifying files
-	uv run ruff format --check src/ tests/
+	uv run --locked ruff format --check src/ tests/
 
 check-types:  ## Run type checking with ty
-	uv run ty check --error-on-warning src
+	uv run --locked ty check --error-on-warning src
 
 check-deps:
-	uv run python scripts/deps --check
+	uv run --locked python scripts/deps --check
 
 fix:  ## Auto-fix code issues (format, remove unused imports, fix line endings)
 	uv run ruff format src/ tests/

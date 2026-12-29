@@ -22,12 +22,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY pyproject.toml uv.lock ./
 
 # Install launchpad dependencies + e2e test deps, skip dev tools
-RUN uv sync --frozen --no-dev --group e2e --no-install-project
+RUN uv sync --locked --no-dev --group e2e --no-install-project
 
 # Copy source and install the project
 COPY src/ ./src/
 COPY README.md LICENSE ./
-RUN uv sync --frozen --no-dev --group e2e
+RUN uv sync --locked --no-dev --group e2e
 
 # Copy only E2E test files (not the main test suite)
 # Copy to root to avoid pytest finding parent conftest.py

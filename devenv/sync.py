@@ -30,7 +30,7 @@ def main(context: dict[str, str]) -> int:
 
     print("syncing .venv ...")
     proc.run(
-        ("uv", "sync", "--frozen", "--quiet", "--active"),
+        ("uv", "sync", "--locked", "--quiet", "--active"),
     )
 
     fs.ensure_symlink("../../config/hooks/post-merge", f"{reporoot}/.git/hooks/post-merge")  # type: ignore
