@@ -68,13 +68,13 @@ RUN python3 -m pip --no-cache-dir --disable-pip-version-check install 'uv==0.13.
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-install-project --no-dev
+RUN uv sync --locked --no-install-project --no-dev
 
 # README.md and LICENSE are only here because pyproject.toml names them; the
 # project is installed editable, so the runtime stage takes src/ alone.
 COPY src/ ./src/
 COPY README.md LICENSE ./
-RUN uv sync --frozen --no-dev
+RUN uv sync --locked --no-dev
 
 # The runtime image has no /usr/local, so deps lands here and the directory is
 # copied over wholesale.
@@ -142,7 +142,7 @@ CMD ["worker"]
 # ---------------------------------------------------------------------------
 FROM distroless-builder AS distroless-test-builder
 
-RUN uv sync --frozen --group dev
+RUN uv sync --locked --group dev
 
 
 FROM distroless AS distroless-test

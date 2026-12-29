@@ -17,7 +17,7 @@ RUN apt-get update && \
 
 # Install Python dependencies
 COPY tests/e2e/mock-sentry-api/pyproject.toml tests/e2e/mock-sentry-api/uv.lock ./
-RUN uv sync --frozen --no-install-project
+RUN uv sync --locked --no-install-project
 
 # Copy mock API server code
 COPY tests/e2e/mock-sentry-api/server.py .
