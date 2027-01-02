@@ -192,7 +192,7 @@ class AndroidAnalyzer:
                     # This is intentional as there could be multiple DEX files in an APK
                     # and we want to group them by package/classes vs by file
                     if file_type == "dex":
-                        if "classes.dex" not in path_to_file_info:
+                        if "Dex" not in path_to_file_info:
                             # First DEX file - create the merged representation
                             file_hash = calculate_file_hash(file_path, algorithm="md5")
                             merged_dex_info = FileInfo(
