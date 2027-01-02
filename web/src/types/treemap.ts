@@ -37,6 +37,10 @@ export enum TreemapType {
   CODE_SIGNATURE = "code_signature",
   EXTERNAL_METHODS = "external_methods",
 
+  // Container image categories
+  LAYERS = "layers",
+  WASTED = "wasted",
+
   // Generic categories
   OTHER = "other",
   UNMAPPED = "unmapped",
@@ -72,7 +76,7 @@ export interface TreemapResults {
   /** Size breakdown by category */
   category_breakdown: Record<string, Record<string, number>>;
   /** Platform (ios, android, etc.) */
-  platform: "ios" | "android";
+  platform: "ios" | "android" | "docker";
 }
 
 export interface EChartsTreemapData {

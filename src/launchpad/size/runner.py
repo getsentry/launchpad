@@ -6,8 +6,10 @@ from typing import Any, TextIO, cast
 
 from launchpad.artifacts.artifact import AndroidArtifact, AppleArtifact
 from launchpad.artifacts.artifact_factory import ArtifactFactory
+from launchpad.artifacts.docker.docker_image import DockerImage
 from launchpad.size.analyzers.android import AndroidAnalyzer
 from launchpad.size.analyzers.apple import AppleAppAnalyzer
+from launchpad.size.analyzers.docker import DockerAnalyzer
 from launchpad.size.models.apple import AppleAppInfo
 from launchpad.size.models.common import BaseAnalysisResults, BaseAppInfo
 
@@ -35,7 +37,7 @@ def do_preprocess(path: Path, **flags: Any) -> BaseAppInfo | AppleAppInfo:
 
 
 def do_size(
-    path: Path, analyzer: AndroidAnalyzer | AppleAppAnalyzer | None = None, **flags: Any
+    path: Path, analyzer: AndroidAnalyzer | AppleAppAnalyzer | DockerAnalyzer | None = None, **flags: Any
 ) -> BaseAnalysisResults:
     """Perform full size analysis.
 
@@ -56,6 +58,8 @@ def do_size(
             analyzer = AndroidAnalyzer(**flags)
         elif isinstance(artifact, AppleArtifact):
             analyzer = AppleAppAnalyzer(**flags)
+        elif isinstance(artifact, DockerImage):
+            analyzer = DockerAnalyzer(**flags)
         else:
             raise ValueError(f"Unknown artifact kind {artifact}")
 
