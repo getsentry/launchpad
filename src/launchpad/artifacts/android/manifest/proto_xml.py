@@ -23,9 +23,9 @@ class ProtoXmlUtils:
     # Resource IDs for common manifest attributes
     # Find constant values at https://stuff.mit.edu/afs/sipb/project/android/docs/reference/android/R.attr.html
     VERSION_NAME_RESOURCE_ID = 0x0101021C
-    VERSION_CODE_RESOURCE_ID = 0x0101021C
+    VERSION_CODE_RESOURCE_ID = 0x0101021B
     MIN_SDK_VERSION_RESOURCE_ID = 0x0101020C
-    ICON_RESOURCE_ID = 0x01010254
+    ICON_RESOURCE_ID = 0x01010002
     LABEL_RESOURCE_ID = 0x01010001
 
     @staticmethod
